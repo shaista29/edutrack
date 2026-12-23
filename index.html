@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EduTrack - Tuition Manager</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EduTrack">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
   *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
   body{margin:0;background:#F6F7FB;color:#1A1A1A}
@@ -45,6 +50,8 @@
   .badge.unpaid{background:#FEE2E2;color:#991B1B}
   .badge.due{background:#FEF3C7;color:#92400E}
   .meta{font-size:13px;color:#4B5563;margin:10px 0 6px}
+  .history-line{font-size:13px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:8px 10px;margin:6px 0 8px;color:#166534}
+  .history-line.grey{background:#F9FAFB;border-color:#E5E7EB;color:#6B7280}
   .bar{height:8px;background:#E5E7EB;border-radius:999px;overflow:hidden}
   .bar>div{height:100%;border-radius:999px;transition:width .4s}
   .progress-row{display:flex;justify-content:space-between;font-size:12px;color:#6B7280;margin:6px 0 10px}
@@ -61,6 +68,9 @@
   .rev-row:last-child{border-bottom:none}
   .page{display:none}
   .page.active{display:block}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:50}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;width:100%;max-width:500px;border-radius:20px 20px 0 0;padding:20px;max-height:80vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -139,6 +149,14 @@
   <p style="text-align:center;color:#9CA3AF;font-size:12px;">Connected to Python Backend • Data saved in students.db</p>
 </div>
 
+<div id="historyModal" class="modal-bg" onclick="if(event.target===this) closeHistory()">
+  <div class="modal">
+    <h3 id="historyTitle" style="margin:0 0 10px">Payment History</h3>
+    <div id="historyBody"></div>
+    <button class="btn-ghost" onclick="closeHistory()">Close</button>
+  </div>
+</div>
+
 <script>
 const API = "/api";
 let students = [];
@@ -154,7 +172,6 @@ function showPage(p){
 }
 function setFilter(f){ filter=f; ['All','Paid','Unpaid','Due'].forEach(x=>document.getElementById('tab'+x).className = x===f?'active':''); render(); }
 
-// ===== BACKEND FUNCTIONS =====
 async function loadFromBackend(){
   try{
     let res = await fetch(API + "/students");
@@ -174,7 +191,6 @@ async function saveStudent(){
   let subject=document.getElementById("sSubject").value;
   if(!name || !className){ alert("Please enter Name and Class"); return; }
   let data={name,className,phone,fees:Number(fees)||0,date,status,progress:Number(progress),subject};
-
   if(editIndex===-1){
     await fetch(API + "/students", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)});
   } else {
@@ -205,10 +221,14 @@ function editStudent(i){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
+// NEW: Mark Paid saves history, Mark Unpaid keeps history
 async function togglePaid(i){
   let s = students[i];
-  let newStatus = s.status==='Paid'?'Unpaid':'Paid';
-  await fetch(API + "/students/" + s.id, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({...s, status:newStatus})});
+  if(s.status==='Paid'){
+    await fetch(API + "/students/" + s.id + "/unpaid", {method:"POST"});
+  } else {
+    await fetch(API + "/students/" + s.id + "/pay", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({amount: s.fees})});
+  }
   await loadFromBackend();
 }
 
@@ -227,20 +247,42 @@ async function markAttendance(i, isPresent){
   await loadFromBackend();
 }
 
+// NEW: Good English WhatsApp Reminder
 function sendWhatsApp(i){
   let s=students[i];
-  let msg=`Hello, this is from Tuition. ${s.name} (Class ${s.className}) fees of Rs ${s.fees} is ${s.status}. Due Date: ${s.date || 'Not set'}. Thank you.`;
   if(!s.phone){ alert("Please add Parent Phone first"); return; }
+  let lastPaid = s.last_payment ? s.last_payment.paid_date + " (" + s.last_payment.month_label + ")" : "No previous payment record";
+  let currentMonth = new Date().toLocaleString('en-US', {month:'long', year:'numeric'});
+  let msg = `Hello, this is a gentle reminder from EduTrack Tuition.\n\n${s.name} (Class ${s.className}) - The tuition fee of Rs ${s.fees} for ${currentMonth} is still pending.\nDue Date: ${s.date || 'Not set'}\nLast Payment: ${lastPaid}\n\nKindly make the payment at your earliest convenience. Thank you for your cooperation.\n- EduTrack`;
   window.open(`https://wa.me/91${s.phone}?text=${encodeURIComponent(msg)}`,'_blank');
 }
+
+async function showHistory(i){
+  let s = students[i];
+  document.getElementById("historyTitle").innerText = s.name + " - Payment History";
+  document.getElementById("historyBody").innerHTML = "Loading...";
+  document.getElementById("historyModal").classList.add("open");
+  try{
+    let res = await fetch(API + "/students/" + s.id + "/payments");
+    let list = await res.json();
+    if(list.length===0){
+      document.getElementById("historyBody").innerHTML = "<p style='color:#9CA3AF'>No payments yet. Mark Paid to add first payment.</p>";
+    } else {
+      document.getElementById("historyBody").innerHTML = list.map(p=>`<div class="rev-row"><span><b>${p.month_label}</b><br><span style="color:#6B7280;font-size:12px">${p.paid_date} • ${p.method}</span></span><b style="color:#16A34A">₹${p.amount}</b></div>`).join("");
+    }
+  }catch(e){ document.getElementById("historyBody").innerHTML = "Could not load history."; }
+}
+function closeHistory(){ document.getElementById("historyModal").classList.remove("open"); }
+
 function downloadReceipt(i){
   let s = students[i];
-  let receipt = `====== EduTrack - FEE RECEIPT ======\n\nStudent: ${s.name}\nClass: ${s.className}\nSubject: ${s.subject}\nFees: Rs ${s.fees}\nDate: ${s.date || new Date().toLocaleDateString()}\nStatus: ${s.status}\nAttendance: ${s.present||0}/${s.totalDays||0}\n\nThank You!`;
+  let lastPaid = s.last_payment ? s.last_payment.paid_date : "Not paid yet";
+  let receipt = `====== EduTrack - FEE RECEIPT ======\n\nStudent: ${s.name}\nClass: ${s.className}\nSubject: ${s.subject}\nFees: Rs ${s.fees}\nDue Date: ${s.date || ''}\nStatus: ${s.status}\nLast Paid: ${lastPaid}\nAttendance: ${s.present||0}/${s.totalDays||0}\n\nThank You!`;
   let blob = new Blob([receipt], {type:'text/plain'});
   let a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${s.name}-Receipt.txt`; a.click();
 }
 function exportData(){
-  let text = "Name,Class,Fees,Date,Status,Progress,Subject\n" + students.map(s=>`${s.name},${s.className},${s.fees},${s.date},${s.status},${s.progress}%,${s.subject}`).join("\n");
+  let text = "Name,Class,Fees,Date,Status,Last Paid,Progress,Subject\n" + students.map(s=>`${s.name},${s.className},${s.fees},${s.date},${s.status},${s.last_payment ? s.last_payment.paid_date : ''},${s.progress}%,${s.subject}`).join("\n");
   let blob = new Blob([text],{type:'text/csv'}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="revenue-report.csv"; a.click();
 }
 function getDiff(dateStr){
@@ -248,6 +290,10 @@ function getDiff(dateStr){
   let today=new Date(); today.setHours(0,0,0,0);
   let d=new Date(dateStr); d.setHours(0,0,0,0);
   return Math.ceil((d-today)/(1000*60*60*24));
+}
+function formatDate(d){
+  if(!d) return "";
+  try{ let dt=new Date(d+"T00:00:00"); return dt.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); }catch(e){ return d; }
 }
 
 function render(){
@@ -270,8 +316,8 @@ function render(){
 
   let paid = students.filter(s=>s.status==='Paid');
   let unpaid = students.filter(s=>s.status==='Unpaid');
-  document.getElementById("paidList").innerHTML = paid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>No fees received yet.</p>" : paid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className}</span><b style="color:#16A34A">+ ₹${s.fees}</b></div>`).join("");
-  document.getElementById("unpaidList").innerHTML = unpaid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>All clear! No pending fees. 🎉</p>" : unpaid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className} • Due: ${s.date||'Not set'}</span><b style="color:#DC2626">₹${s.fees}</b></div>`).join("");
+  document.getElementById("paidList").innerHTML = paid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>No fees received yet.</p>" : paid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className}<br><span style="color:#6B7280;font-size:12px">Last Paid: ${s.last_payment ? formatDate(s.last_payment.paid_date) : '—'}</span></span><b style="color:#16A34A">+ ₹${s.fees}</b></div>`).join("");
+  document.getElementById("unpaidList").innerHTML = unpaid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>All clear! No pending fees. 🎉</p>" : unpaid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className} • Due: ${s.date||'Not set'}<br><span style="color:#6B7280;font-size:12px">Last Paid: ${s.last_payment ? formatDate(s.last_payment.paid_date) : 'Never'}</span></span><b style="color:#DC2626">₹${s.fees}</b></div>`).join("");
 
   let alertBox=document.getElementById("alertBox");
   let dueList = students.filter(s=>{ let d=getDiff(s.date); return s.status==='Unpaid' && d<=3 && d>=-30; });
@@ -299,6 +345,9 @@ function render(){
     let topperBadge = isTopper ? `<span style="background:#FEF08A; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;">🏆 STAR STUDENT</span>` : "";
     let attendance = s.totalDays > 0 ? Math.round(((s.present||0) / s.totalDays) * 100) : 100;
     let dueBadge = s.status==='Unpaid' && d<=3 && d>=0 ? `<span class="badge due">⏰ DUE IN ${d} DAYS</span>` : s.status==='Unpaid' && d<0 ? `<span class="badge unpaid">OVERDUE</span>` : "";
+    let lastPaidLine = s.last_payment
+      ? `<div class="history-line">✅ Last Paid: <b>${formatDate(s.last_payment.paid_date)}</b> • ${s.last_payment.month_label} • ₹${s.last_payment.amount} &nbsp; <span onclick="showHistory(${s.real})" style="text-decoration:underline;cursor:pointer;font-weight:700">View Full History (${s.payment_count})</span></div>`
+      : `<div class="history-line grey">🕐 Last Paid: Never paid yet</div>`;
     let div=document.createElement("div"); div.className="student";
     div.innerHTML=`
       <div class="s-head">
@@ -307,6 +356,7 @@ function render(){
         <span class="badge ${s.status==='Paid'?'paid':'unpaid'}">${s.status}</span>
       </div>
       <div class="meta">💰 Fees: <b>₹${s.fees}</b> &nbsp; | &nbsp; 📅 Due: ${s.date||'Not set'} ${dueBadge}</div>
+      ${lastPaidLine}
       <div class="bar"><div style="width:${s.progress}%;background:${color}"></div></div>
       <div class="progress-row"><span>Progress: ${label}</span><span>${s.progress}%</span></div>
       <div class="actions">
