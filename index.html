@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduTrack - Tuition Manager</title>
+<style>
+  *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+  body{margin:0;background:#F6F7FB;color:#1A1A1A}
+  .topbar{background:#111827;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:10}
+  .topbar h1{margin:0;font-size:22px}
+  .topbar p{margin:4px 0 0;opacity:.7;font-size:13px}
+  .nav{display:flex;gap:8px;background:#fff;padding:10px 16px;position:sticky;top:71px;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .nav button{flex:1;padding:11px;border:none;border-radius:999px;background:#F3F4F6;cursor:pointer;font-weight:700;font-size:14px}
+  .nav button.active{background:#111827;color:#fff}
+  .wrap{max-width:760px;margin:auto;padding:16px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+  .stat{background:#fff;border-radius:16px;padding:14px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  .stat b{font-size:22px;display:block}
+  .stat span{font-size:12px;color:#6B7280}
+  .chart-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:14px}
+  .chart-bar{height:14px;background:#FEE2E2;border-radius:999px;overflow:hidden;display:flex;margin-top:10px}
+  .alert{background:#FEF3C7;border:1px solid #F59E0B;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+  .alert.red{background:#FEE2E2;border-color:#EF4444}
+  .card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:16px}
+  .card h3{margin:0 0 12px}
+  input,select{width:100%;padding:12px;border:1px solid #E5E7EB;border-radius:10px;margin-bottom:10px;font-size:15px;background:#F9FAFB;outline:none}
+  input:focus{border-color:#111827;background:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .btn-primary{width:100%;padding:13px;border:none;border-radius:12px;background:#111827;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .btn-ghost{width:100%;padding:11px;border:1px solid #E5E7EB;background:#fff;border-radius:12px;margin-top:8px;cursor:pointer;font-weight:600}
+  .search{width:100%;padding:13px 14px;border:none;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:12px;font-size:15px;outline:none}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;padding:10px;border:none;border-radius:999px;background:#fff;cursor:pointer;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .tabs button.active{background:#111827;color:#fff}
+  .student{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  .s-head{display:flex;gap:12px;align-items:center}
+  .avatar{width:48px;height:48px;border-radius:50%;background:#111827;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex-shrink:0}
+  .s-head-info{flex:1}
+  .s-head-info b{font-size:16px}
+  .s-head-info p{margin:2px 0 0;color:#6B7280;font-size:12px}
+  .badge{font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px}
+  .badge.paid{background:#DCFCE7;color:#166534}
+  .badge.unpaid{background:#FEE2E2;color:#991B1B}
+  .badge.due{background:#FEF3C7;color:#92400E}
+  .meta{font-size:13px;color:#4B5563;margin:10px 0 6px}
+  .bar{height:8px;background:#E5E7EB;border-radius:999px;overflow:hidden}
+  .bar>div{height:100%;border-radius:999px;transition:width .4s}
+  .progress-row{display:flex;justify-content:space-between;font-size:12px;color:#6B7280;margin:6px 0 10px}
+  .actions{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}
+  .actions button{padding:10px 4px;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px}
+  .a-paid{background:#16A34A;color:#fff}
+  .a-unpaid{background:#F59E0B;color:#fff}
+  .a-edit{background:#EEF2FF;color:#4338CA}
+  .a-del{background:#FEF2F2;color:#DC2626}
+  .sub-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .sub-actions button{padding:9px;border:none;border-radius:10px;font-weight:700;cursor:pointer}
+  .empty{background:#fff;border-radius:16px;padding:30px;text-align:center;color:#9CA3AF}
+  .rev-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #F3F4F6;font-size:14px}
+  .rev-row:last-child{border-bottom:none}
+  .page{display:none}
+  .page.active{display:block}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>EduTrack 📚</h1>
+  <p>Tuition Manager • For Ammi • Connected to Backend ✅</p>
+</div>
+
+<div class="nav">
+  <button id="navStudents" class="active" onclick="showPage('students')">👩‍🎓 Students</button>
+  <button id="navRevenue" onclick="showPage('revenue')">💰 Revenue</button>
+</div>
+
+<div class="wrap">
+
+  <div id="page-students" class="page active">
+    <div class="stats">
+      <div class="stat"><b id="tStudents">0</b><span>Total Students</span></div>
+      <div class="stat"><b id="tPresentToday">0</b><span>Present Marked</span></div>
+      <div class="stat"><b id="tDue">0</b><span>Due Soon</span></div>
+    </div>
+    <div id="alertBox"></div>
+    <div class="card">
+      <h3 id="formTitle">Add New Student</h3>
+      <input id="sName" placeholder="Student Name — e.g. Ayesha">
+      <div class="row">
+        <input id="sClass" placeholder="Class — e.g. 5th">
+        <input id="sPhone" placeholder="Parent Phone — e.g. 98765...">
+      </div>
+      <div class="row">
+        <input id="sFees" type="number" placeholder="Monthly Fees ₹">
+        <input id="sDate" type="date">
+      </div>
+      <div class="row3">
+        <select id="sStatus"><option value="Paid">Paid ✅</option><option value="Unpaid">Unpaid ❌</option></select>
+        <select id="sProgress">
+          <option value="90">Progress: Excellent</option>
+          <option value="70">Progress: Good</option>
+          <option value="50">Progress: Average</option>
+          <option value="30">Progress: Needs Help</option>
+        </select>
+        <select id="sSubject"><option>Maths</option><option>Science</option><option>English</option><option>All Subjects</option></select>
+      </div>
+      <button class="btn-primary" id="mainBtn" onclick="saveStudent()">+ Add Student</button>
+      <button class="btn-ghost" id="cancelBtn" style="display:none" onclick="cancelEdit()">Cancel Edit</button>
+    </div>
+
+    <input id="searchInput" class="search" placeholder="🔍 Search student by name..." oninput="render()">
+    <div class="tabs">
+      <button id="tabAll" class="active" onclick="setFilter('All')">All</button>
+      <button id="tabPaid" onclick="setFilter('Paid')">Paid</button>
+      <button id="tabUnpaid" onclick="setFilter('Unpaid')">Pending</button>
+      <button id="tabDue" onclick="setFilter('Due')">Due Soon</button>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div id="page-revenue" class="page">
+    <div class="stats">
+      <div class="stat"><b id="rCollected" style="color:#16A34A">₹0</b><span>Collected</span></div>
+      <div class="stat"><b id="rPending" style="color:#DC2626">₹0</b><span>Pending</span></div>
+      <div class="stat"><b id="rTotal">₹0</b><span>Expected Total</span></div>
+    </div>
+    <div class="chart-card">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700"><span>💰 This Month Collection</span><span id="chartText">0% Collected</span></div>
+      <div class="chart-bar"><div id="chartCollected" style="background:#16A34A;width:0%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#6B7280;margin-top:8px"><span>● Collected</span><span>● Pending</span></div>
+      <p id="revenueMsg" style="font-size:13px;color:#4B5563;margin:12px 0 0;"></p>
+    </div>
+    <div class="card"><h3>✅ Fees Received</h3><div id="paidList"></div></div>
+    <div class="card"><h3>⏳ Fees Pending</h3><div id="unpaidList"></div></div>
+    <button class="btn-ghost" onclick="exportData()">⬇ Download Revenue Report (CSV)</button>
+  </div>
+
+  <p style="text-align:center;color:#9CA3AF;font-size:12px;">Connected to Python Backend • Data saved in students.db</p>
+</div>
+
+<script>
+const API = "/api";
+let students = [];
+let filter = 'All';
+let editIndex = -1;
+
+function showPage(p){
+  document.getElementById("page-students").className = p==='students'?'page active':'page';
+  document.getElementById("page-revenue").className = p==='revenue'?'page active':'page';
+  document.getElementById("navStudents").className = p==='students'?'active':'';
+  document.getElementById("navRevenue").className = p==='revenue'?'active':'';
+  render();
+}
+function setFilter(f){ filter=f; ['All','Paid','Unpaid','Due'].forEach(x=>document.getElementById('tab'+x).className = x===f?'active':''); render(); }
+
+// ===== BACKEND FUNCTIONS =====
+async function loadFromBackend(){
+  try{
+    let res = await fetch(API + "/students");
+    students = await res.json();
+  }catch(e){ console.log("Backend not connected", e); students=[]; }
+  render();
+}
+
+async function saveStudent(){
+  let name=document.getElementById("sName").value.trim();
+  let className=document.getElementById("sClass").value.trim();
+  let phone=document.getElementById("sPhone").value.trim();
+  let fees=document.getElementById("sFees").value;
+  let date=document.getElementById("sDate").value;
+  let status=document.getElementById("sStatus").value;
+  let progress=document.getElementById("sProgress").value;
+  let subject=document.getElementById("sSubject").value;
+  if(!name || !className){ alert("Please enter Name and Class"); return; }
+  let data={name,className,phone,fees:Number(fees)||0,date,status,progress:Number(progress),subject};
+
+  if(editIndex===-1){
+    await fetch(API + "/students", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)});
+  } else {
+    let old = students[editIndex];
+    await fetch(API + "/students/" + old.id, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({...old, ...data})});
+    editIndex=-1;
+  }
+  await loadFromBackend(); clearForm();
+}
+
+function clearForm(){ ["sName","sClass","sPhone","sFees","sDate"].forEach(id=>document.getElementById(id).value=""); document.getElementById("formTitle").innerText="Add New Student"; document.getElementById("mainBtn").innerText="+ Add Student"; document.getElementById("cancelBtn").style.display="none"; }
+function cancelEdit(){ editIndex=-1; clearForm(); }
+
+function editStudent(i){
+  let s=students[i]; editIndex=i;
+  document.getElementById("sName").value=s.name;
+  document.getElementById("sClass").value=s.className;
+  document.getElementById("sPhone").value=s.phone||"";
+  document.getElementById("sFees").value=s.fees;
+  document.getElementById("sDate").value=s.date;
+  document.getElementById("sStatus").value=s.status;
+  document.getElementById("sProgress").value=s.progress;
+  document.getElementById("sSubject").value=s.subject;
+  document.getElementById("formTitle").innerText="Edit Student";
+  document.getElementById("mainBtn").innerText="Update Student";
+  document.getElementById("cancelBtn").style.display="block";
+  showPage('students');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function togglePaid(i){
+  let s = students[i];
+  let newStatus = s.status==='Paid'?'Unpaid':'Paid';
+  await fetch(API + "/students/" + s.id, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({...s, status:newStatus})});
+  await loadFromBackend();
+}
+
+async function deleteStudent(i){
+  if(confirm("Delete "+students[i].name+" ?")){
+    await fetch(API + "/students/" + students[i].id, {method:"DELETE"});
+    await loadFromBackend();
+  }
+}
+
+async function markAttendance(i, isPresent){
+  let s = students[i];
+  let newPresent = (s.present||0) + (isPresent?1:0);
+  let newTotal = (s.totalDays||0) + 1;
+  await fetch(API + "/students/" + s.id, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({...s, present:newPresent, totalDays:newTotal})});
+  await loadFromBackend();
+}
+
+function sendWhatsApp(i){
+  let s=students[i];
+  let msg=`Hello, this is from Tuition. ${s.name} (Class ${s.className}) fees of Rs ${s.fees} is ${s.status}. Due Date: ${s.date || 'Not set'}. Thank you.`;
+  if(!s.phone){ alert("Please add Parent Phone first"); return; }
+  window.open(`https://wa.me/91${s.phone}?text=${encodeURIComponent(msg)}`,'_blank');
+}
+function downloadReceipt(i){
+  let s = students[i];
+  let receipt = `====== EduTrack - FEE RECEIPT ======\n\nStudent: ${s.name}\nClass: ${s.className}\nSubject: ${s.subject}\nFees: Rs ${s.fees}\nDate: ${s.date || new Date().toLocaleDateString()}\nStatus: ${s.status}\nAttendance: ${s.present||0}/${s.totalDays||0}\n\nThank You!`;
+  let blob = new Blob([receipt], {type:'text/plain'});
+  let a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${s.name}-Receipt.txt`; a.click();
+}
+function exportData(){
+  let text = "Name,Class,Fees,Date,Status,Progress,Subject\n" + students.map(s=>`${s.name},${s.className},${s.fees},${s.date},${s.status},${s.progress}%,${s.subject}`).join("\n");
+  let blob = new Blob([text],{type:'text/csv'}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="revenue-report.csv"; a.click();
+}
+function getDiff(dateStr){
+  if(!dateStr) return 999;
+  let today=new Date(); today.setHours(0,0,0,0);
+  let d=new Date(dateStr); d.setHours(0,0,0,0);
+  return Math.ceil((d-today)/(1000*60*60*24));
+}
+
+function render(){
+  let dueCount = students.filter(s=>s.status==='Unpaid' && getDiff(s.date)<=3).length;
+  let presentCount = students.reduce((sum,s)=>sum+(s.present||0),0);
+  document.getElementById("tStudents").innerText=students.length;
+  document.getElementById("tPresentToday").innerText=presentCount;
+  document.getElementById("tDue").innerText=dueCount;
+
+  let collected=0, pending=0;
+  students.forEach(s=>{ if(s.status==='Paid') collected+=Number(s.fees||0); else pending+=Number(s.fees||0); });
+  let totalFees = collected + pending;
+  let pct = totalFees>0 ? Math.round((collected/totalFees)*100) : 0;
+  document.getElementById("rCollected").innerText="₹"+collected;
+  document.getElementById("rPending").innerText="₹"+pending;
+  document.getElementById("rTotal").innerText="₹"+totalFees;
+  document.getElementById("chartCollected").style.width = pct+"%";
+  document.getElementById("chartText").innerText = pct+"% Collected";
+  document.getElementById("revenueMsg").innerText = totalFees===0 ? "No students yet." : pct===100 ? "🎉 All fees collected this month! Great job!" : `You have collected ₹${collected} out of ₹${totalFees}. ₹${pending} is still pending.`;
+
+  let paid = students.filter(s=>s.status==='Paid');
+  let unpaid = students.filter(s=>s.status==='Unpaid');
+  document.getElementById("paidList").innerHTML = paid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>No fees received yet.</p>" : paid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className}</span><b style="color:#16A34A">+ ₹${s.fees}</b></div>`).join("");
+  document.getElementById("unpaidList").innerHTML = unpaid.length===0 ? "<p style='color:#9CA3AF;font-size:13px'>All clear! No pending fees. 🎉</p>" : unpaid.map(s=>`<div class="rev-row"><span><b>${s.name}</b> • Class ${s.className} • Due: ${s.date||'Not set'}</span><b style="color:#DC2626">₹${s.fees}</b></div>`).join("");
+
+  let alertBox=document.getElementById("alertBox");
+  let dueList = students.filter(s=>{ let d=getDiff(s.date); return s.status==='Unpaid' && d<=3 && d>=-30; });
+  if(dueList.length>0){
+    alertBox.innerHTML=`<div class="alert ${dueList.some(s=>getDiff(s.date)<0)?'red':''}">🔔 <b>${dueList.length} Fees Reminder</b><br>${dueList.map(s=>{let d=getDiff(s.date); return d<0?`• ${s.name} — OVERDUE by ${Math.abs(d)} days`:`• ${s.name} — Due in ${d} days (${s.date})`}).join("<br>")}</div>`;
+  } else alertBox.innerHTML="";
+
+  let search=document.getElementById("searchInput").value.toLowerCase();
+  let list=document.getElementById("list");
+  let filtered = students.map((s,idx)=>({...s,real:idx})).filter(s=>{
+    let okSearch=s.name.toLowerCase().includes(search);
+    let okFilter=true;
+    if(filter==='Paid' || filter==='Unpaid') okFilter=s.status===filter;
+    if(filter==='Due') okFilter=s.status==='Unpaid' && getDiff(s.date)<=3;
+    return okSearch && okFilter;
+  });
+
+  if(filtered.length===0){ list.innerHTML=`<div class="empty">No students found.<br>Add your first student above.</div>`; return; }
+  list.innerHTML="";
+  filtered.forEach(s=>{
+    let d=getDiff(s.date);
+    let color = s.progress>=80?'#16A34A':s.progress>=50?'#F59E0B':'#EF4444';
+    let label = s.progress>=80?'Excellent':s.progress>=50?'Good':'Needs Help';
+    let isTopper = Number(s.progress) >= 90;
+    let topperBadge = isTopper ? `<span style="background:#FEF08A; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800;">🏆 STAR STUDENT</span>` : "";
+    let attendance = s.totalDays > 0 ? Math.round(((s.present||0) / s.totalDays) * 100) : 100;
+    let dueBadge = s.status==='Unpaid' && d<=3 && d>=0 ? `<span class="badge due">⏰ DUE IN ${d} DAYS</span>` : s.status==='Unpaid' && d<0 ? `<span class="badge unpaid">OVERDUE</span>` : "";
+    let div=document.createElement("div"); div.className="student";
+    div.innerHTML=`
+      <div class="s-head">
+        <div class="avatar">${s.name.charAt(0).toUpperCase()}</div>
+        <div class="s-head-info"><b>${s.name} ${topperBadge}</b><p>Class ${s.className} • ${s.subject} • 📞 ${s.phone||'No phone'} • ✅ ${attendance}% Attendance (${s.present||0}/${s.totalDays||0})</p></div>
+        <span class="badge ${s.status==='Paid'?'paid':'unpaid'}">${s.status}</span>
+      </div>
+      <div class="meta">💰 Fees: <b>₹${s.fees}</b> &nbsp; | &nbsp; 📅 Due: ${s.date||'Not set'} ${dueBadge}</div>
+      <div class="bar"><div style="width:${s.progress}%;background:${color}"></div></div>
+      <div class="progress-row"><span>Progress: ${label}</span><span>${s.progress}%</span></div>
+      <div class="actions">
+        <button class="${s.status==='Paid'?'a-unpaid':'a-paid'}" onclick="togglePaid(${s.real})">${s.status==='Paid'?'Mark Unpaid':'Mark Paid'}</button>
+        <button class="a-edit" onclick="editStudent(${s.real})">Edit</button>
+        <button class="a-del" onclick="deleteStudent(${s.real})">Delete</button>
+        <button style="background:#111827;color:#fff" onclick="sendWhatsApp(${s.real})">WhatsApp</button>
+      </div>
+      <div class="sub-actions">
+        <button onclick="markAttendance(${s.real}, true)" style="background:#DCFCE7;">✅ Present</button>
+        <button onclick="markAttendance(${s.real}, false)" style="background:#FEE2E2;">❌ Absent</button>
+        <button onclick="downloadReceipt(${s.real})" style="background:#FEF3C7;">🧾 Receipt</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+loadFromBackend();
+</script>
+</body>
+</html>
